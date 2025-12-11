@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "904662523098",
+    "project_id": "lenzze-c8174",
+    "storage_bucket": "lenzze-c8174.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:904662523098:android:90890376218b5e12b019e3",
+        "android_client_info": {
+          "package_name": "com.pokeexplorer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABBCdRnLO1povfrtVsXFOJZvxc0rE1agI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

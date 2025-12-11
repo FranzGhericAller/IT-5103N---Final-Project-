@@ -1,0 +1,23 @@
+buildscript {
+    ext {
+        buildToolsVersion = "34.0.0"
+        minSdkVersion = 23
+        compileSdkVersion = 35
+        targetSdkVersion = 35
+        ndkVersion = "26.1.10909125"
+        kotlinVersion = "1.9.22"
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath("com.android.tools.build:gradle:8.6.0")  // Change from 8.2.1 to 8.6.0
+        classpath("com.facebook.react:react-native-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        // Google Services Gradle plugin for Firebase (Auth, Database, etc.)
+        classpath("com.google.gms:google-services:4.3.15")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
