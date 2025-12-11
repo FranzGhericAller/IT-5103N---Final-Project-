@@ -6,8 +6,8 @@ import {
 } from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import Icon from 'react-native-vector-icons/Ionicons';
-import auth from '@react-native-firebase/auth'; // ADD THIS IMPORT
+import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import auth from '@react-native-firebase/auth';
 import {useTheme} from '@/theme';
 import {useAppDispatch, useAppSelector} from '@/store';
 import {hydrateAuth} from '@/store/authSlice';
@@ -45,15 +45,15 @@ const MainTabs = () => {
         },
         tabBarIcon: ({color, size}) => {
           const icons: Record<string, string> = {
-            Pokedex: 'library', // Pokédex is like a library of Pokémon
-            Hunt: 'locate', // Better for hunting/finding Pokémon
-            Capture: 'camera-outline', // Camera for capturing
-            Community: 'people-outline', // Community feed
-            Profile: 'person-outline', // User profile
+            Pokedex: 'book-open-variant',
+            Hunt: 'map-search',
+            Capture: 'pokeball',
+            Community: 'account-group',
+            Profile: 'account',
           };
           return (
             <Icon
-              name={icons[route.name] ?? 'ellipse'}
+              name={icons[route.name] ?? 'circle'}
               size={size}
               color={color}
             />

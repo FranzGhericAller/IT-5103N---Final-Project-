@@ -8,8 +8,9 @@ import {
   ActivityIndicator,
   Linking,
   Platform,
+  Animated,
 } from 'react-native';
-import MapView, {Marker, Circle, PROVIDER_GOOGLE} from 'react-native-maps';
+import MapView, {Marker, Circle, UrlTile} from 'react-native-maps';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {useAppDispatch, useAppSelector} from '@/store';
 import {
@@ -21,127 +22,6 @@ import {useTheme} from '@/theme';
 import {useNavigation} from '@react-navigation/native';
 import {loadPokemonDetail} from '@/store/pokedexSlice';
 
-// Dark map style for Pokémon-themed dark mode
-const darkMapStyle = [
-  {
-    elementType: 'geometry',
-    stylers: [{color: '#1d2c4d'}],
-  },
-  {
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#8ec3b9'}],
-  },
-  {
-    elementType: 'labels.text.stroke',
-    stylers: [{color: '#1a3646'}],
-  },
-  {
-    featureType: 'administrative.country',
-    elementType: 'geometry.stroke',
-    stylers: [{color: '#4b6878'}],
-  },
-  {
-    featureType: 'administrative.land_parcel',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#64779e'}],
-  },
-  {
-    featureType: 'administrative.province',
-    elementType: 'geometry.stroke',
-    stylers: [{color: '#4b6878'}],
-  },
-  {
-    featureType: 'landscape.man_made',
-    elementType: 'geometry.stroke',
-    stylers: [{color: '#334e87'}],
-  },
-  {
-    featureType: 'landscape.natural',
-    elementType: 'geometry',
-    stylers: [{color: '#023e58'}],
-  },
-  {
-    featureType: 'poi',
-    elementType: 'geometry',
-    stylers: [{color: '#283d6a'}],
-  },
-  {
-    featureType: 'poi',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#6f9ba5'}],
-  },
-  {
-    featureType: 'poi.park',
-    elementType: 'geometry.fill',
-    stylers: [{color: '#023e58'}],
-  },
-  {
-    featureType: 'poi.park',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#3C7680'}],
-  },
-  {
-    featureType: 'road',
-    elementType: 'geometry',
-    stylers: [{color: '#304a7d'}],
-  },
-  {
-    featureType: 'road',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#98a5be'}],
-  },
-  {
-    featureType: 'road',
-    elementType: 'labels.text.stroke',
-    stylers: [{color: '#1e2a5e'}],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'geometry',
-    stylers: [{color: '#2c6675'}],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'geometry.stroke',
-    stylers: [{color: '#255763'}],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#b0d5ce'}],
-  },
-  {
-    featureType: 'road.highway',
-    elementType: 'labels.text.stroke',
-    stylers: [{color: '#023e58'}],
-  },
-  {
-    featureType: 'transit',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#98a5be'}],
-  },
-  {
-    featureType: 'transit.line',
-    elementType: 'geometry',
-    stylers: [{color: '#283d6a'}],
-  },
-  {
-    featureType: 'transit.station',
-    elementType: 'geometry',
-    stylers: [{color: '#3a4762'}],
-  },
-  {
-    featureType: 'water',
-    elementType: 'geometry',
-    stylers: [{color: '#0e1626'}],
-  },
-  {
-    featureType: 'water',
-    elementType: 'labels.text.fill',
-    stylers: [{color: '#4e6d70'}],
-  },
-];
-
 const HuntScreen = () => {
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
@@ -149,8 +29,13 @@ const HuntScreen = () => {
   const {location, biome, encounters} = useAppSelector(state => state.hunt);
   const [isLoading, setIsLoading] = useState(true);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  
+  // Animation for scanning effect
+  const scanScale = React.useRef(new Animated.Value(1)).current;
+  const scanOpacity = React.useRef(new Animated.Value(0)).current;
 
-  // Allow map to render; ensure a valid Google Maps API key is in AndroidManifest.
+  // We are now using OpenStreetMap tiles, so we don't need a Google API Key
   const mapsEnabled = true;
 
   useEffect(() => {
@@ -207,9 +92,46 @@ const HuntScreen = () => {
     return () => clearInterval(interval);
   }, [dispatch]);
 
+  const triggerScanAnimation = () => {
+    setIsScanning(true);
+    scanScale.setValue(1);
+    scanOpacity.setValue(0.6);
+
+    Animated.parallel([
+      Animated.timing(scanScale, {
+        toValue: 20,
+        duration: 1500,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scanOpacity, {
+        toValue: 0,
+        duration: 1500,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setIsScanning(false));
+  };
+
   const handleScan = async () => {
     try {
-      await dispatch(simulateEncounter()).unwrap();
+      triggerScanAnimation();
+      const encounter = await dispatch(simulateEncounter()).unwrap();
+      Alert.alert(
+        'Wild Pokémon Appeared!',
+        `A wild ${encounter.pokemon.name} appeared near you!`,
+        [
+          {
+            text: 'View Map',
+            style: 'cancel',
+          },
+          {
+            text: 'Catch Now',
+            onPress: async () => {
+              await dispatch(loadPokemonDetail(encounter.pokemon.id));
+               navigation.navigate('Capture' as never);
+            }
+          }
+        ]
+      );
     } catch (error: any) {
       Alert.alert(
         'Scan failed',
@@ -310,50 +232,80 @@ const HuntScreen = () => {
   return (
     <View style={styles.container}>
       {mapsEnabled ? (
-        <MapView
-          provider={PROVIDER_GOOGLE}
-          style={StyleSheet.absoluteFill}
-          customMapStyle={isDark ? darkMapStyle : undefined}
-          showsUserLocation
-          showsMyLocationButton={true}
-          initialRegion={{
-            ...location,
-            latitudeDelta: 0.01,
-            longitudeDelta: 0.01,
-          }}
-          region={{
-            ...location,
-            latitudeDelta: 0.01,
-            longitudeDelta: 0.01,
-          }}>
-          <Circle
-            center={location}
-            radius={300}
-            strokeColor={colors.primary}
-            strokeWidth={3}
-            fillColor={`${colors.primary}25`}
-          />
-          {encounters.map(encounter => (
-            <Marker
-              key={encounter.id}
-              coordinate={{
-                latitude:
-                  location.latitude + (Math.random() * 0.002 - 0.001),
-                longitude:
-                  location.longitude + (Math.random() * 0.002 - 0.001),
-              }}
-              title={encounter.pokemon.name}
-              description={`${Math.round(encounter.distanceMeters)}m away • ${biome}`}
-              onPress={async () => {
-                await dispatch(loadPokemonDetail(encounter.pokemon.id));
-                navigation.navigate('PokemonDetail' as never);
-              }}>
-              <View style={[styles.markerContainer, {backgroundColor: colors.primary}]}>
-                <Icon name="star" size={20} color="#fff" />
-              </View>
-            </Marker>
-          ))}
-        </MapView>
+        <View style={StyleSheet.absoluteFill}>
+          <MapView
+            style={StyleSheet.absoluteFill}
+            showsUserLocation
+            showsMyLocationButton={true}
+            // Use standard map type to avoid "white screen" issues on Android
+            mapType="standard"
+            initialRegion={{
+              ...location,
+              latitudeDelta: 0.01,
+              longitudeDelta: 0.01,
+            }}
+            region={{
+              ...location,
+              latitudeDelta: 0.01,
+              longitudeDelta: 0.01,
+            }}>
+            
+            {/* Overlay OpenStreetMap Tiles */}
+            <UrlTile
+              urlTemplate={isDark 
+                ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
+                : "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"
+              }
+              maximumZ={19}
+              flipY={false}
+              zIndex={100}
+            />
+
+            <Circle
+              center={location}
+              radius={300}
+              strokeColor={colors.primary}
+              strokeWidth={3}
+              fillColor={`${colors.primary}25`}
+              zIndex={101}
+            />
+            {encounters.map(encounter => (
+              <Marker
+                key={encounter.id}
+                coordinate={{
+                  latitude:
+                    location.latitude + (Math.random() * 0.002 - 0.001),
+                  longitude:
+                    location.longitude + (Math.random() * 0.002 - 0.001),
+                }}
+                title={encounter.pokemon.name}
+                description={`${Math.round(encounter.distanceMeters)}m away • ${biome}`}
+                zIndex={102}
+                onPress={async () => {
+                  await dispatch(loadPokemonDetail(encounter.pokemon.id));
+                  navigation.navigate('PokemonDetail' as never);
+                }}>
+                <View style={[styles.markerContainer, {backgroundColor: colors.primary}]}>
+                  <Icon name="star" size={20} color="#fff" />
+                </View>
+              </Marker>
+            ))}
+          </MapView>
+          
+          {/* Scanning Animation Overlay */}
+          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
+             <Animated.View 
+               style={{
+                 width: 100,
+                 height: 100,
+                 borderRadius: 50,
+                 backgroundColor: colors.primary,
+                 opacity: scanOpacity,
+                 transform: [{ scale: scanScale }]
+               }}
+             />
+          </View>
+        </View>
       ) : (
         <View
           style={[

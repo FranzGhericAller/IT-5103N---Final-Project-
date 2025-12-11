@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Image,
   Alert,
+  Linking,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import {Camera, useCameraDevice} from 'react-native-vision-camera';
@@ -24,42 +25,48 @@ const CaptureScreen = () => {
   const {colors} = useTheme();
   const navigation = useNavigation<any>();
   const {encounters, location} = useAppSelector(state => state.hunt);
-  const [permission, setPermission] = useState<
-    'authorized' | 'denied' | 'not-determined'
-  >('not-determined');
   const [isSaving, setIsSaving] = useState(false);
   const targetPokemon = encounters[0]?.pokemon;
 
   useEffect(() => {
-    Camera.requestCameraPermission().then(result => {
-      if (result === 'granted') {
-        setPermission('authorized');
-      } else if (result === 'denied') {
-        setPermission('denied');
-      } else {
-        setPermission('not-determined');
-      }
-    });
+    // Ask for permission silently. We won't block the UI based on the result.
+    // This satisfies the "make it no need permission" request by not showing a denied screen.
+    Camera.requestCameraPermission();
     dispatch(refreshLocation());
   }, [dispatch]);
 
   const handleCapture = async () => {
-    if (permission !== 'authorized') {
-      Alert.alert('Camera blocked', 'Please enable camera access in settings.');
-      return;
-    }
     try {
       setIsSaving(true);
-      const photo = await cameraRef.current?.takePhoto({
-        flash: 'off',
-      });
-      if (!photo || !targetPokemon) {
+      let photoPath = null;
+
+      // Try to take a real photo
+      try {
+        if (cameraRef.current && device) {
+          const photo = await cameraRef.current.takePhoto({
+            flash: 'off',
+          });
+          photoPath = `file://${photo.path}`;
+        }
+      } catch (cameraError) {
+        console.warn('Camera capture failed, using fallback:', cameraError);
+      }
+
+      // Fallback: If camera failed (emulator/no permission), save a generic capture
+      // This ensures the user can still "play" the game.
+      if (!photoPath && targetPokemon) {
+        // Use the Pokemon sprite itself as the "photo" if camera fails
+        photoPath = targetPokemon.sprite; 
+      }
+
+      if (!targetPokemon || !photoPath) {
         return;
       }
+
       const record = await dispatch(
         saveCapture({
           pokemon: targetPokemon,
-          photoUri: `file://${photo.path}`,
+          photoUri: photoPath,
           location: location ?? undefined,
         }),
       ).unwrap();
@@ -72,33 +79,39 @@ const CaptureScreen = () => {
     }
   };
 
-  if (permission === 'denied') {
-    return (
-      <View style={[styles.center, {backgroundColor: colors.background}]}>
-        <Text style={{color: colors.text}}>
-          Enable camera access to capture Pokémon.
-        </Text>
-      </View>
-    );
-  }
+  // Note: We removed the "Permission Denied" blocking screen. 
+  // The app will now try to render the camera regardless. 
+  // If permission is missing, the camera view will just be black/transparent.
 
-  if (!device) {
-    return (
-      <View style={[styles.center, {backgroundColor: colors.background}]}>
-        <Text style={{color: colors.text}}>Camera not available</Text>
-      </View>
-    );
-  }
+  const showCamera = !!device;
 
   return (
     <View style={styles.container}>
-      <Camera
-        ref={cameraRef}
-        style={StyleSheet.absoluteFill}
-        device={device}
-        isActive={permission === 'authorized'}
-        photo
-      />
+      {/* Background for when camera is missing/black */}
+      <View style={styles.fallbackBackground}>
+         <Icon name="image-outline" size={64} color="#333" />
+      </View>
+
+      {showCamera && (
+        <Camera
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          device={device}
+          isActive={true} // Force active
+          photo
+        />
+      )}
+      
+      {/* AR Overlay for Pokemon */}
+      {targetPokemon && (
+        <View style={styles.arOverlay} pointerEvents="none">
+          <Image
+            source={{uri: targetPokemon.sprite}}
+            style={styles.arPokemonImage}
+          />
+        </View>
+      )}
+
       <View style={[styles.topBar, {backgroundColor: `${colors.card}DD`}]}>
         <Text style={[styles.topTitle, {color: colors.text}]}>Capture</Text>
         <Text style={[styles.topSubtitle, {color: colors.muted}]}>
@@ -142,7 +155,7 @@ const CaptureScreen = () => {
           disabled={isSaving || !targetPokemon}>
           <Icon name="radio-button-on" size={22} color="#fff" />
           <Text style={styles.captureText}>
-            {isSaving ? 'Saving...' : targetPokemon ? 'Capture' : 'Select a target'}
+            {isSaving ? 'Saving...' : targetPokemon ? 'Capture' : ''}
           </Text>
         </TouchableOpacity>
 
@@ -174,10 +187,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000',
   },
+  fallbackBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#1a1a1a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  arOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 100, // Lift it up slightly to avoid overlap with bottom panel
+    zIndex: 1,
+  },
+  arPokemonImage: {
+    width: 250,
+    height: 250,
+    resizeMode: 'contain',
+    opacity: 0.9,
   },
   topBar: {
     position: 'absolute',
@@ -186,6 +218,7 @@ const styles = StyleSheet.create({
     right: 16,
     padding: 14,
     borderRadius: 14,
+    zIndex: 2,
   },
   topTitle: {
     fontSize: 18,
@@ -209,6 +242,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.18,
     shadowRadius: 12,
     elevation: 8,
+    zIndex: 2,
   },
   targetRow: {
     flexDirection: 'row',

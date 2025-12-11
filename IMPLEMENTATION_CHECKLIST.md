@@ -238,6 +238,8 @@ This document tracks the completion status of all project requirements.
 - [ ] **Firebase Configuration**: Set up production Firebase credentials
 - [ ] **Demo Video**: Record app demonstration
 - [ ] **Development Report**: Document challenges and solutions
+- [ ] **Map Configuration**: Add valid Google Maps API Key
+- [ ] **AR Camera**: Fix overlay display for target Pokemon
 
 ### Optional Enhancements
 - [ ] **Badge System**: Implement badge awarding logic
@@ -305,5 +307,3 @@ This document tracks the completion status of all project requirements.
 - Error handling and error boundaries are implemented throughout.
 
 **Ready for:** Testing, Demo Video, Final Report Submission
-
-
